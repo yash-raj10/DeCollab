@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"math/rand"
 	"net/http"
 	"os"
 	"strings"
@@ -47,7 +46,6 @@ func init() {
 
 var (
 	jwtSecret []byte // Will be set from environment variable
-	animalEmojis = []string{"🦁", "🐮", "🐯", "🐰", "🐻", "🐼", "🐨", "🐸", "🐷", "🐵", "🦊", "🐺", "🐴", "🦄", "🐧", "🐦", "🦅", "🦆", "🐔", "🐢"}
 	usersCollection *mongo.Collection // Will be set from main package
 )
 
@@ -100,10 +98,7 @@ func extractUserFromToken(tokenString string) (string, string, error) {
 	return userEmail, "Unknown User", nil
 }
 
-// random animal emoji
-func getRandomAnimalEmoji() string {
-	return animalEmojis[rand.Intn(len(animalEmojis))]
-}
+
 
 type ChatMessage struct {
 	Data interface{} `json:"data"` 
@@ -255,14 +250,13 @@ func HandleWBConnections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	emoji := getRandomAnimalEmoji()
-	data := map[string]UserData{
-		"userData": {
-			UserId:    userEmail,
-			UserName:  userName + " " + emoji,
-			UserColor: GetRandomColor(),
-		},
-	}
+       data := map[string]UserData{
+	       "userData": {
+		       UserId:    userEmail,
+		       UserName:  userName,
+		       UserColor: GetRandomColor(),
+	       },
+       }
 
 	client := &Client{
 		Conn: conn,
