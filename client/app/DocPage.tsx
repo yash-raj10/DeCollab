@@ -94,24 +94,28 @@ const DocPage: React.FC<DocPageProps> = ({ sessionId = "default" }) => {
   const throttleRef = useRef(
     throttle((payload: ContentPayload) => {
       console.log("throttle", payload);
-      ws.current?.send(
-        JSON.stringify({
-          type: "content",
-          data: payload,
-        })
-      );
+      if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+        ws.current.send(
+          JSON.stringify({
+            type: "content",
+            data: payload,
+          })
+        );
+      }
     }, 200)
   );
 
   const debounceRef = useRef(
     debounce((payload: ContentPayload) => {
       console.log("debounce", payload);
-      ws.current?.send(
-        JSON.stringify({
-          type: "content",
-          data: payload,
-        })
-      );
+      if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+        ws.current.send(
+          JSON.stringify({
+            type: "content",
+            data: payload,
+          })
+        );
+      }
     }, 400)
   );
 
