@@ -46,10 +46,20 @@ interface ExcalidrawWrapperProps {
 }
 
 const ExcalidrawWrapper: React.FC<ExcalidrawWrapperProps> = ({
-  sessionId = "default",
+  sessionId = "",
 }) => {
   const router = useRouter();
   const { walletConnection } = useWalletAuth();
+
+  // Redirect to a new session if sessionId is missing
+  useEffect(() => {
+    if (!sessionId) {
+      const newSessionId =
+        Math.random().toString(36).substring(2, 15) +
+        Math.random().toString(36).substring(2, 15);
+      router.replace(`/excalidraw/${newSessionId}`);
+    }
+  }, [sessionId, router]);
   const ws = useRef<WebSocket | null>(null);
   const [isClient, setIsClient] = useState(false);
   const [isConnected, setIsConnected] = useState<boolean>(false);
