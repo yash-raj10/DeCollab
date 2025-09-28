@@ -388,41 +388,49 @@ func(manager *WebSocketManager) HandleClientRead(client *Client) {
 			continue 
 		}
 
-		if typeOnly.Type == "content" {
-			// Check if there are other clients before processing content messages (optimization)
-			manager.Mutex.RLock()
-			clientCount := len(manager.Clients)
-			manager.Mutex.RUnlock()
+		   if typeOnly.Type == "content" {
+			   // Debug: log all clients in session
+			   manager.Mutex.RLock()
+			   clientCount := len(manager.Clients)
+			   var clientIDs []string
+			   for c := range manager.Clients {
+				   clientIDs = append(clientIDs, c.ID)
+			   }
+			   manager.Mutex.RUnlock()
+			   log.Printf("[DEBUG] Session %s has %d clients: %v", client.SessionID, clientCount, clientIDs)
 
-			// Only skip content messages if user is alone
-			if clientCount <= 1 {
-				continue // Skip content processing if user is alone
-			}
+			   // Handle content messages with ContentData structure
+			   var contentMsg struct {
+				   Type string      `json:"type"`
+				   Data ContentData `json:"data"`
+			   }
+			   err = json.Unmarshal(message, &contentMsg)
+			   if err != nil {
+				   log.Printf("unmarshal content error: %v", err)
+				   continue
+			   }
+			   log.Printf("[DEBUG] Received content from %s (user: %s): content length=%d, position=(%f,%f)",
+				   client.ID, contentMsg.Data.UserData.UserId, len(contentMsg.Data.Content),
+				   contentMsg.Data.Position.X, contentMsg.Data.Position.Y)
 
-			// Handle content messages with ContentData structure
-			var contentMsg struct {
-				Type string      `json:"type"`
-				Data ContentData `json:"data"`
-			}
-			
-			err = json.Unmarshal(message, &contentMsg)
-			if err != nil {
-				log.Printf("unmarshal content error: %v", err)
-				continue 
-			}
-
-			log.Printf("Received content from %s (user: %s): content length=%d, position=(%f,%f)", 
-				client.ID, contentMsg.Data.UserData.UserId, len(contentMsg.Data.Content), 
-				contentMsg.Data.Position.X, contentMsg.Data.Position.Y)
-
-			// Broadcast the original message
-			log.Printf("Broadcasting content message from %s", client.ID)
-			manager.Broadcast <- message
-		} else {
-			// Always process other message types (user-data, user-added, etc.) for proper WebSocket functionality
-			log.Printf("Received %s message from %s", typeOnly.Type, client.ID)
-			manager.Broadcast <- message
-		}
+			   // Broadcast to all clients except the sender
+			   manager.Mutex.RLock()
+			   for c := range manager.Clients {
+				   if c != client {
+					   select {
+					   case c.Send <- message:
+						   log.Printf("[DEBUG] Sent content to client %s", c.ID)
+					   default:
+						   log.Printf("[DEBUG] Client %s send channel full, skipping", c.ID)
+					   }
+				   }
+			   }
+			   manager.Mutex.RUnlock()
+		   } else {
+			   // Always process other message types (user-data, user-added, etc.) for proper WebSocket functionality
+			   log.Printf("Received %s message from %s", typeOnly.Type, client.ID)
+			   manager.Broadcast <- message
+		   }
 	}
 }
 
